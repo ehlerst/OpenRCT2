@@ -235,3 +235,34 @@ TEST_F(NetworkUsersJsonTests, SaveReplacesUsersJsonThatIsNotAList)
     // Before the fix, this never returned either, and adding a user to an object like this throws.
     SaveWithUsersJson(R"({ "hash": "fedcba9876543210" })");
 }
+
+class NetworkUsersTests : public NetworkTests
+{
+protected:
+    void SetUp() override
+    {
+        // A directory where users.json should be makes writing it fail on every platform, like a read-only file.
+        Path::CreateDirectory(Path::Combine(_userDir, u8"users.json"));
+
+        gCustomUserDataPath = _userDir;
+        NetworkTests::SetUp();
+    }
+
+    void TearDown() override
+    {
+        _context.reset();
+        gCustomUserDataPath = {};
+        Path::DeleteDirectory(_userDir);
+    }
+
+    u8string _userDir = u8"test-unwritable-users";
+};
+
+TEST_F(NetworkUsersTests, SaveWhenUsersJsonCannotBeWrittenDoesNotThrow)
+{
+    UserManager userManager;
+    userManager.getOrAddUser("0123456789abcdef")->name = "Player";
+
+    // Before the fix, the exception escaped and aborted a server on startup.
+    EXPECT_NO_THROW(userManager.save());
+}
