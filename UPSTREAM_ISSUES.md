@@ -8,6 +8,8 @@ This file tracks `OpenRCT2/OpenRCT2` issues targeted by our `-et` fork. Mark ite
 - [ ] **#10338** — Headless server does not honor `log_server_actions = true` *(Beads: `op-qo5` -> `op-7e3`)*
 
 ## Backlog (Multiplayer / Headless Server)
+- [x] **#7270** — Hosting a server crashes when `users.json` is read-only *(Bead: `op-u0c`)*  
+  Fixed in `49a572845c` (branch `pr-27329`, port of upstream PR #27329): wrap `Json::WriteToFile` in `UserManager::save()` in a try/catch that logs `Unable to save <path>`, so a read-only `users.json` no longer aborts the server on startup.
 - [x] **#27330** — Hosting a server hangs or crashes when `users.json` contains anything but a list of users *(Bead: `op-ie9`)*  
   Fixed in `47adb15cfc` (branch `pr-27330`, port of upstream PR #27330): in `UserManager::save()`, step past entries that are not objects (`it++`) and reset a non-array root to an empty array before updating users, so a malformed `users.json` no longer loops forever or throws.
 - [ ] **#24806** — Dedicated headless Linux server crashes when client builds pre-built attractions
