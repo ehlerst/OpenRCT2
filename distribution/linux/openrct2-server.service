@@ -1,0 +1,58 @@
+# OpenRCT2 (-et) dedicated headless multiplayer server.
+#
+# Install:
+#   sudo cp distribution/linux/openrct2-server.service /etc/systemd/system/
+#   sudo cp distribution/linux/openrct2-server.env.example /etc/default/openrct2
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now openrct2-server
+#
+# Configuration lives in /etc/default/openrct2 (see openrct2-server.env.example).
+# The leading '-' on EnvironmentFile makes that file optional: any variable that
+# is missing simply falls back to the default baked into the ${VAR:-default}
+# expansion on the ExecStart line below.
+#
+# The binary is expected at /opt/openrct2/openrct2 (produced by
+# update-openrct2-server.sh from the ehlerst/OpenRCT2 release tarball).
+
+[Unit]
+Description=OpenRCT2 (-et) dedicated headless multiplayer server
+Documentation=https://github.com/ehlerst/OpenRCT2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as a dedicated, non-root account. Create it once, e.g.:
+#   sudo useradd --system --home-dir /opt/openrct2/userdata --shell /usr/sbin/nologin openrct2
+#   sudo mkdir -p /opt/openrct2/userdata /srv/openrct2
+#   sudo chown -R openrct2:openrct2 /opt/openrct2 /srv/openrct2
+User=openrct2
+Group=openrct2
+
+# Optional environment file ('-' prefix = do not fail if absent).
+EnvironmentFile=-/etc/default/openrct2
+
+# Host the park as a dedicated server.
+#   --port / --user-data-path use ${VAR:-default} so they always have a sane
+#     value even when /etc/default/openrct2 is missing.
+#   --password / --otlp-endpoint are "optional": the OpenRCT2 CLI treats an
+#     empty value as "unset", so it is safe to always pass them. Leaving
+#     OPENRCT2_PASSWORD / OTLP_ENDPOINT empty disables password / OTLP.
+ExecStart=/opt/openrct2/openrct2 host ${OPENRCT2_PARK:-/srv/openrct2/park.park} --headless --port ${OPENRCT2_PORT:-11753} --user-data-path ${OPENRCT2_USER_DATA_PATH:-/opt/openrct2/userdata} --password ${OPENRCT2_PASSWORD} --otlp-endpoint ${OTLP_ENDPOINT}
+
+WorkingDirectory=/opt/openrct2
+
+# Come back if the server crashes.
+Restart=on-failure
+RestartSec=5
+
+# Basic hardening for a headless server (it does not need broad filesystem
+# access). Extend ReadWritePaths if you host the park / user data elsewhere.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/openrct2 /srv/openrct2
+
+[Install]
+WantedBy=multi-user.target
