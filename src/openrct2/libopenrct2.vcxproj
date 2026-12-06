@@ -228,6 +228,7 @@
     <ClInclude Include="core\JsonFwd.hpp" />
     <ClInclude Include="core\Memory.hpp" />
     <ClInclude Include="core\MemoryStream.h" />
+    <ClInclude Include="core\OtlpEmitter.h" />
     <ClInclude Include="core\Meta.hpp" />
     <ClInclude Include="core\Money.hpp" />
     <ClInclude Include="core\Numerics.hpp" />
@@ -893,6 +894,7 @@
     <ClCompile Include="core\JobPool.cpp" />
     <ClCompile Include="core\Json.cpp" />
     <ClCompile Include="core\MemoryStream.cpp" />
+    <ClCompile Include="core\OtlpEmitter.cpp" />
     <ClCompile Include="core\Path.cpp" />
     <ClCompile Include="core\RTL.FriBidi.cpp" />
     <ClCompile Include="core\RTL.ICU.cpp" />
