@@ -3,7 +3,8 @@
 This file tracks `OpenRCT2/OpenRCT2` issues targeted by our `-et` fork. Mark items `[x]` once fixed, tested, and committed to the fork.
 
 ## Active / Queued
-- [ ] **#25904** — Starting `openrct2 --headless` without any other arguments initializes a glitched empty park *(Beads: `op-bxa` -> `op-c5o`)*
+- [x] **#25904** — Starting `openrct2 --headless` without any other arguments initializes a glitched empty park *(Beads: `op-bxa` -> `op-c5o`)*  
+  Fixed in `5949940` (branch `fix/server-issues`): fail fast in `HandleNoCommand()` when headless + no park URI; defense-in-depth `StartupAction::none` handler in `SwitchToStartUpScene()`.
 - [ ] **#10338** — Headless server does not honor `log_server_actions = true` *(Beads: `op-qo5` -> `op-7e3`)*
 
 ## Backlog (Multiplayer / Headless Server)
