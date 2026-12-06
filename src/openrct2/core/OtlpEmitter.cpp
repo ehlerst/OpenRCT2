@@ -9,13 +9,13 @@
 
 #ifndef DISABLE_HTTP
 
-#    include "OtlpEmitter.h"
+    #include "OtlpEmitter.h"
 
-#    include "../Version.h"
-#    include "Http.h"
-#    include "Json.hpp"
+    #include "../Version.h"
+    #include "Http.h"
+    #include "Json.hpp"
 
-#    include <chrono>
+    #include <chrono>
 
 namespace OpenRCT2::Otlp
 {
@@ -23,8 +23,7 @@ namespace OpenRCT2::Otlp
     {
         auto now = std::chrono::system_clock::now();
         auto dur = now.time_since_epoch();
-        return static_cast<uint64_t>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(dur).count());
+        return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(dur).count());
     }
 
     static json_t BuildResourceAttributes()
@@ -73,8 +72,7 @@ namespace OpenRCT2::Otlp
                 if (!_pendingMetrics.empty())
                 {
                     metricsBatch.assign(
-                        std::make_move_iterator(_pendingMetrics.begin()),
-                        std::make_move_iterator(_pendingMetrics.end()));
+                        std::make_move_iterator(_pendingMetrics.begin()), std::make_move_iterator(_pendingMetrics.end()));
                     _pendingMetrics.clear();
                 }
             }
@@ -90,9 +88,7 @@ namespace OpenRCT2::Otlp
             std::lock_guard<std::mutex> lock(_logsMutex);
             if (!_pendingLogs.empty())
             {
-                logsBatch.assign(
-                    std::make_move_iterator(_pendingLogs.begin()),
-                    std::make_move_iterator(_pendingLogs.end()));
+                logsBatch.assign(std::make_move_iterator(_pendingLogs.begin()), std::make_move_iterator(_pendingLogs.end()));
                 _pendingLogs.clear();
             }
         }
@@ -104,8 +100,7 @@ namespace OpenRCT2::Otlp
 
     std::string OtlpEmitter::BuildMetricsJson(const MetricSnapshot& s, uint64_t timeUnixNano)
     {
-        auto addGauge = [&](json_t& metricsArr, const char* name, const char* desc, const char* unit,
-                            int64_t val) {
+        auto addGauge = [&](json_t& metricsArr, const char* name, const char* desc, const char* unit, int64_t val) {
             auto m = json_t::object();
             m["name"] = name;
             m["description"] = desc;
