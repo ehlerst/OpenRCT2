@@ -249,6 +249,12 @@ namespace OpenRCT2
             String::set(gOpenRCT2StartupActionPath, sizeof(gOpenRCT2StartupActionPath), parkUri);
             gOpenRCT2StartupAction = StartupAction::open;
         }
+        else if (gOpenRCT2Headless)
+        {
+            Console::Error::WriteLine("A park URI is required in headless mode.");
+            Console::Error::WriteLine("Usage: openrct2 --headless <park_uri>");
+            return ExitCode::fail;
+        }
 
         return ExitCode::launch;
     }
