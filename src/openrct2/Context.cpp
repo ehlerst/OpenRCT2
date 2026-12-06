@@ -1126,6 +1126,13 @@ namespace OpenRCT2
                     break;
                 }
 
+                case StartupAction::none:
+                {
+                    Console::Error::WriteLine("No startup action specified. Exiting.");
+                    Finish();
+                    return;
+                }
+
                 default:
                 {
                     nextScene = _sceneManager->getTitleScene();

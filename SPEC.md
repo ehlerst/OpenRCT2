@@ -138,3 +138,13 @@ as a defense-in-depth safeguard.
 | `src/openrct2/OpenRCT2.h` | `StartupAction` enum | 17–24 |
 | `src/openrct2/Context.cpp` | `RunOpenRCT2()`, `Initialise()`, `Launch()`, `SwitchToStartUpScene()` | 314–318, 340–510, 1019–1135, 1191–1224 |
 | `src/openrct2/scenes/title/TitleScene.cpp` | `TitleScene::Load()`, `TitleScene::Tick()`, `TitleInitialise()` | 92–170, 205–207 |
+
+## Build Notes
+
+- **Missing system package:** `libzip-dev` (libzip>=1.0) is not installed on this
+  host and cannot be installed without sudo. The cmake configure step fails with:
+  `Package 'libzip', required by 'virtual:world', not found`.
+  To build: `sudo apt-get install libzip-dev`
+- Diffs have been manually verified for syntactic correctness against the
+  surrounding code style (Console::Error::WriteLine usage, ExitCode enum,
+  StartupAction enum, Finish() method availability).
