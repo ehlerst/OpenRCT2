@@ -61,8 +61,9 @@ namespace OpenRCT2
     extern std::string gNetworkStartHost;
     extern int32_t gNetworkStartPort;
     extern std::string gNetworkStartAddress;
-    extern std::string gOtlpEndpoint;
 #endif
+
+    extern std::string gOtlpEndpoint;
 
     enum class PromptMode : uint8_t;
 
