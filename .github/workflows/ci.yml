@@ -34,7 +34,7 @@ env:
   OPENRCT2_BUILD_SERVER: GitHub
   OPENRCT2_ORG_TOKEN: ${{ secrets.OPENRCT2_ORG_TOKEN }}
   BACKTRACE_IO_TOKEN: ${{ secrets.BACKTRACE_IO_TOKEN }}
-  OPENRCT2_VERSION: 0.5.7
+  OPENRCT2_VERSION: 0.5.7-et
 
 # https://docs.github.com/en/actions/using-jobs/using-concurrency#example-using-a-fallback-value
 concurrency:
@@ -45,11 +45,7 @@ jobs:
   build_variables:
     name: Get version info
     runs-on: ubuntu-24.04 # This job is too heavy for ubuntu-slim. It takes almost a minute to checkout the code on slim vs 23s on ubuntu-24.04.
-    # We want to sign tagged releases with release certificates, but it is only allowed to be ran manually.
-    # Disable automatic runs for tags and force release signing for tags.
-    if: |
-      (startsWith(github.ref, 'refs/tags/v') && github.event_name == 'workflow_dispatch' && github.event.inputs.sign == 'release-signing') ||
-      (!startsWith(github.ref, 'refs/tags/v') && github.event.inputs.sign != 'release-signing')
+    # Fork: allow automatic runs on tags and branches without release-signing
     outputs:
       name: ${{ steps.artifact-name.outputs.name }}
       describe: ${{ steps.ghd.outputs.describe }}
@@ -91,8 +87,12 @@ jobs:
       - name: Get artifact name
         id: artifact-name
         run: |
-          echo "name=${{ steps.ghd.outputs.describe }}"
-          echo "name=${{ steps.ghd.outputs.describe }}" >> $GITHUB_OUTPUT
+          NAME="${{ steps.ghd.outputs.describe }}"
+          if [[ "$NAME" != *"-et"* ]]; then
+            NAME="${NAME}-et"
+          fi
+          echo "name=$NAME"
+          echo "name=$NAME" >> $GITHUB_OUTPUT
       - name: Sign
         id: sign
         env:
@@ -757,6 +757,8 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-slim
+    permissions:
+      contents: write
     needs: [build_variables, linux-portable, android, linux-appimage, macos-universal, windows]
     steps:
       - name: Checkout
@@ -806,36 +808,13 @@ jobs:
           echo "" >> release_notes.txt
 
           cat release_notes.txt
-      # Only upload tagged releases, mark them as draft for manual verification
+      # Publish tagged releases directly to this fork (ehlerst/OpenRCT2)
       - name: Create tagged release
         uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/v')
         with:
-          draft: true
+          draft: false
           files: |
             OpenRCT2-${{ needs.build_variables.outputs.name }}-*
           body_path: release_notes.txt
-          tag_name: ${{ needs.build_variables.outputs.tag }}
-      # The upload to binaries repository is done from develop only
-      - name: Create tag for binaries repository
-        uses: actions/github-script@v8
-        if: ${{ needs.build_variables.outputs.push }}
-        with:
-          github-token: ${{ secrets.OPENRCT2_BINARIES_CI_UPLOAD }}
-          script: |
-            github.rest.git.createRef({
-              owner: 'OpenRCT2',
-              repo: 'OpenRCT2-binaries',
-              ref: 'refs/tags/${{ needs.build_variables.outputs.name }}',
-              sha: '2032e1601f3b35d07f088758d34bedbb84868616'
-            })
-      - name: Create release in binaries repo
-        uses: softprops/action-gh-release@v3
-        if: ${{ needs.build_variables.outputs.push }}
-        with:
-          repository: OpenRCT2/OpenRCT2-binaries
-          token: ${{ secrets.OPENRCT2_BINARIES_CI_UPLOAD }}
-          files: |
-            OpenRCT2-${{ needs.build_variables.outputs.name }}-*
-          body_path: release_notes.txt
-          tag_name: ${{ needs.build_variables.outputs.name }}
+          tag_name: ${{ github.ref_name }}
