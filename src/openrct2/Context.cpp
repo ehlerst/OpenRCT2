@@ -1378,11 +1378,11 @@ namespace OpenRCT2
                     snap.cash = gs.park.cash;
                     snap.parkValue = gs.park.value;
                     snap.companyValue = gs.park.companyValue;
-#ifndef DISABLE_NETWORK
+    #ifndef DISABLE_NETWORK
                     snap.numPlayers = _network.GetTotalNumPlayers();
-#else
+    #else
                     snap.numPlayers = 1;
-#endif
+    #endif
                     _otlpEmitter->EnqueueMetrics(snap);
                 }
             }
@@ -1439,11 +1439,11 @@ namespace OpenRCT2
                     snap.cash = gs.park.cash;
                     snap.parkValue = gs.park.value;
                     snap.companyValue = gs.park.companyValue;
-#ifndef DISABLE_NETWORK
+    #ifndef DISABLE_NETWORK
                     snap.numPlayers = _network.GetTotalNumPlayers();
-#else
+    #else
                     snap.numPlayers = 1;
-#endif
+    #endif
                     _otlpEmitter->EnqueueMetrics(snap);
                 }
             }

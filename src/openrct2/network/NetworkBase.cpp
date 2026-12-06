@@ -1267,13 +1267,13 @@ namespace OpenRCT2::Network
             AppendLog(_server_log_fs, s);
         }
 
-#ifndef DISABLE_HTTP
+    #ifndef DISABLE_HTTP
         auto* emitter = GetContext().GetOtlpEmitter();
         if (emitter && emitter->IsEnabled())
         {
             emitter->EnqueueLog({ s });
         }
-#endif
+    #endif
     }
 
     void NetworkBase::CloseServerLog()

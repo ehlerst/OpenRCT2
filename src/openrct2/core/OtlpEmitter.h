@@ -11,14 +11,14 @@
 
 #ifndef DISABLE_HTTP
 
-#    include "Money.hpp"
+    #include "Money.hpp"
 
-#    include <chrono>
-#    include <cstdint>
-#    include <deque>
-#    include <mutex>
-#    include <string>
-#    include <vector>
+    #include <chrono>
+    #include <cstdint>
+    #include <deque>
+    #include <mutex>
+    #include <string>
+    #include <vector>
 
 namespace OpenRCT2::Otlp
 {
