@@ -8,6 +8,8 @@ This file tracks `OpenRCT2/OpenRCT2` issues targeted by our `-et` fork. Mark ite
 - [ ] **#10338** — Headless server does not honor `log_server_actions = true` *(Beads: `op-qo5` -> `op-7e3`)*
 
 ## Backlog (Multiplayer / Headless Server)
+- [x] **#27330** — Hosting a server hangs or crashes when `users.json` contains anything but a list of users *(Bead: `op-ie9`)*  
+  Fixed in `47adb15cfc` (branch `pr-27330`, port of upstream PR #27330): in `UserManager::save()`, step past entries that are not objects (`it++`) and reset a non-array root to an empty array before updating users, so a malformed `users.json` no longer loops forever or throws.
 - [ ] **#24806** — Dedicated headless Linux server crashes when client builds pre-built attractions
 - [x] **#27386** — macOS: Server exits silently with `SIGPIPE` (exit code 141) when hosting multiplayer *(Bead: `op-yzg`)*  
   Fixed in `f1747f339e` (branch `pr-27446`, port of upstream PR #27446): set `SO_NOSIGPIPE` on every TCP socket we create (listening, accepted, connecting) on `__APPLE__` in `Socket.cpp`, mirroring `MSG_NOSIGNAL` on Linux.

@@ -38,6 +38,7 @@
 - Fix: [#27279] Fixed RideSetVisibiltyAction parameter name from `visiblity` to `visibility`.
 - Fix: [#27304] Left corkscrews block supports incorrectly (original bug).
 - Fix: [#27319] Crash when clicking an item in the Scenery window while a search filter is active.
+- Fix: [#27330] Hosting a server hangs or crashes when users.json contains anything but a list of users.
 - Fix: [#27353] Some hacked colours appear differently between OpenGL and software drawing modes.
 - Fix: [#27361] Clicking the lower part of a colour button in the Themes window selects the colour below it.
 - Fix: [#27385] Crash in `BannerSetNameAction` when called on something that is not a banner.
