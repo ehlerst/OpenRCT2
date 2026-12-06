@@ -9,7 +9,8 @@ This file tracks `OpenRCT2/OpenRCT2` issues targeted by our `-et` fork. Mark ite
 
 ## Backlog (Multiplayer / Headless Server)
 - [ ] **#24806** — Dedicated headless Linux server crashes when client builds pre-built attractions
-- [ ] **#27386** — macOS: Server exits silently with `SIGPIPE` (exit code 141) when hosting multiplayer
+- [x] **#27386** — macOS: Server exits silently with `SIGPIPE` (exit code 141) when hosting multiplayer *(Bead: `op-yzg`)*  
+  Fixed in `f1747f339e` (branch `pr-27446`, port of upstream PR #27446): set `SO_NOSIGPIPE` on every TCP socket we create (listening, accepted, connecting) on `__APPLE__` in `Socket.cpp`, mirroring `MSG_NOSIGNAL` on Linux.
 - [ ] **#27174** — Desync from footpath tool auto-repairing intersections on hover
 - [ ] **#26830** — Opening initially non-Mini Golf rides with Mini Golf vehicles freezes servers / clients
 - [ ] **#20559** — Multiplayer desync when a ride crashes
