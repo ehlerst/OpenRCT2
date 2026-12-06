@@ -576,3 +576,147 @@ Tests (no real HTTP — mock or validate JSON output):
 | `src/openrct2/config/Config.h` | Modify (optional) | Add `otlpEndpoint` to `Network` config struct |
 | `test/tests/OtlpEmitterTest.cpp` | **NEW** | Unit tests for JSON format + queue behavior |
 | `src/openrct2/CMakeLists.txt` | Modify | Add new source files to build |
+
+## Issue #10338: Headless `log_server_actions = true` Not Logging
+
+### Summary
+
+When running a headless server with `log_server_actions = true` in `config.ini`,
+the `serverlogs/` folder stays empty or actions are not logged. The root cause
+is that `BeginServerLog` creates a **subdirectory named after the server's
+in-game name** (`ServerName`) under `serverlogs/`. On Windows, server names can
+contain characters that are invalid in directory names (e.g., `?`, `<`, `>`,
+`:`, `"`, `/`, `\`, `|`, `*`). When the directory creation fails silently,
+the log file cannot be opened, and all `AppendServerLog` calls become no-ops.
+
+This was confirmed by the original reporter in 2026 after 5 years of
+troubleshooting: their server name `{TOPAZ}Mozar's{PALEGOLD} Free For All
+{YELLOW}[New? Join us here]` contained a `?` which is illegal in Windows
+paths.
+
+### Exact Initialization Order
+
+1. **Config load** (`src/openrct2/config/Config.cpp:511`):
+   - `ReadNetwork()` reads `log_server_actions` from `[network]` section of
+     `config.ini` into `Config::Get().network.logServerActions`.
+   - Default: `false`. Set to `true` by user in `config.ini`.
+
+2. **CLI parsing** (`src/openrct2/command_line/RootCommands.cpp:312`):
+   - `host` subcommand sets `gNetworkStart = Network::Mode::server`.
+
+3. **Context startup** (`src/openrct2/Context.cpp:1153-1173`):
+   - `InitNetworkGame(true)` is called when entering the game scene.
+   - `gNetworkStart == Network::Mode::server` → calls
+     `_network.BeginServer(gNetworkStartPort, gNetworkStartAddress)`.
+
+4. **`NetworkBase::BeginServer()`** (`src/openrct2/network/NetworkBase.cpp:354`):
+   - Line 355: `Close()` — calls `CloseServerLog()` (no-op if file not open).
+   - Line 356: `Init()` — sets `status = Status::ready`.
+   - Line 359: `mode = Mode::server`.
+   - Line 377: `ServerName = Config::Get().network.serverName` — reads the
+     **in-game server name** from config (may contain special characters).
+   - Line 389: `BeginServerLog()` — opens the log file.
+
+5. **`NetworkBase::BeginServerLog()`** (`src/openrct2/network/NetworkBase.cpp:1237`):
+   - Line 1239-1240: Gets `serverlogs` directory path via
+     `PlatformEnvironment::GetDirectoryPath(DirBase::user, DirId::serverLogs)`.
+     - `DirId::serverLogs` (index 4) maps to `"serverlogs"` in
+       `kDirectoryNamesOpenRCT2[]` (`PlatformEnvironment.cpp:52`).
+     - Full path on Linux: `~/.config/OpenRCT2/serverlogs`.
+   - Line 1241: `_serverLogPath = BeginLog(directory, ServerName, _serverLogFilenameFormat)`.
+     - **`ServerName` is used as a subdirectory name!**
+     - `_serverLogFilenameFormat` = `"%Y%m%d-%H%M%S.txt"` (line 208 in header).
+   - Line 1242: `_server_log_fs.open(fs::u8path(_serverLogPath), std::ios::out | std::ios::app | std::ios::binary)`.
+
+6. **`NetworkBase::BeginLog()`** (`src/openrct2/network/NetworkBase.cpp:1172`):
+   - Generates timestamp-based filename via `strftime`.
+   - Line 1186: `auto directoryMidName = Path::Combine(directory, midName)` —
+     combines `serverlogs/` with `ServerName`.
+   - Line 1187: **`Path::CreateDirectory(directoryMidName)`** — creates the
+     subdirectory. **Return value is IGNORED.**
+   - Line 1188: Returns `Path::Combine(directoryMidName, filename)` — full
+     path like `serverlogs/<ServerName>/20260101-120000.txt`.
+
+7. **`Path::CreateDirectory()`** (`src/openrct2/core/Path.cpp:50`):
+   - Calls `fs::create_directories(fs::u8path(path), ec)`.
+   - Returns `true` if no error code, `false` on failure.
+   - **On Windows, `fs::create_directories` fails if the path contains
+     invalid characters** (`<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, `*`).
+   - `BeginLog` does NOT check the return value — continues with the
+     (invalid) path.
+
+8. **File open** (back in `BeginServerLog` line 1242):
+   - `_server_log_fs.open()` fails silently because the parent directory
+     wasn't created.
+   - `_server_log_fs.is_open()` returns `false` forever.
+
+9. **Logging attempts**:
+   - `NetworkBase::AppendServerLog()` (line 1262) checks:
+     ```cpp
+     if (Config::Get().network.logServerActions && _server_log_fs.is_open())
+     ```
+   - `logServerActions` is `true`, but `_server_log_fs.is_open()` is `false`.
+   - **Result: nothing is written. No error is logged.**
+
+### Where AppendServerLog Is Called (and Skipped)
+
+All call sites are inside `#ifndef DISABLE_NETWORK` (real implementations),
+compiled for headless server builds (`DISABLE_NETWORK` is OFF by default).
+
+| Call Site | File:Line | What It Logs |
+|-----------|-----------|-------------|
+| `BeginServerLog` | `NetworkBase.cpp:1259` | Server/client start event |
+| `CloseServerLog` | `NetworkBase.cpp:1287` | Server/client stop event |
+| `AddClient` | `NetworkBase.cpp:2132` | Client connection info |
+| `ServerClientDisconnected` | `NetworkBase.cpp:2175` | Player disconnect event |
+| `ServerClientJoined` | `NetworkBase.cpp:2468` | Player join event |
+| `SetPlayerGroup` | `NetworkBase.cpp:3676` | Player group change |
+| `AppendServerLog` (free fn bridge) | `NetworkBase.cpp:4062` | Called from `GameActionRunner` |
+| `LogActionFinish` | `GameActionRunner.cpp:261` | **All game actions** (ride, path, scenery, etc.) |
+
+**All of these are silently skipped** when `_server_log_fs.is_open()` is
+`false` — which happens whenever the server name contains filesystem-invalid
+characters (primarily a Windows issue, but could affect Linux with `/` in the
+server name).
+
+### Note on DISABLE_NETWORK Stub
+
+`NetworkBase.cpp` contains an empty stub `AppendServerLog` at line 4372 inside
+`#else // DISABLE_NETWORK`. This is NOT the cause of the bug — `DISABLE_NETWORK`
+is a CMake testing option (off by default) and is independent of
+`DISABLE_GUI` (headless). The headless server uses the real implementation at
+line 4059.
+
+### Contrast with Chat Logs (Which Work)
+
+`BeginChatLog()` (`NetworkBase.cpp:1218`) passes an **empty string** `""` as
+`midName` to `BeginLog`:
+```cpp
+_chatLogPath = BeginLog(directory, "", _chatLogFilenameFormat);
+```
+This means chat logs are written directly into `chatlogs/` without a
+subdirectory. Server logs should do the same.
+
+### Recommended Minimal Fix
+
+**File:** `src/openrct2/network/NetworkBase.cpp`
+**Function:** `NetworkBase::BeginServerLog()` (line 1237)
+
+**Change line 1241 from:**
+```cpp
+_serverLogPath = BeginLog(directory, ServerName, _serverLogFilenameFormat);
+```
+**To:**
+```cpp
+_serverLogPath = BeginLog(directory, "", _serverLogFilenameFormat);
+```
+
+This writes server logs directly into `serverlogs/` instead of a
+`serverlogs/<ServerName>/` subdirectory, matching the chat log behavior and
+avoiding all filesystem-invalid character issues.
+
+**Alternative (if subdirectory-per-server is desired):**
+Sanitize `ServerName` before passing to `BeginLog` by replacing or stripping
+characters invalid for the host filesystem. However, the chat-log approach
+(no subdirectory) is simpler and sufficient — the log filename already
+includes a unique timestamp.

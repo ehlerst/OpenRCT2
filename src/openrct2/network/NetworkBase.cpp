@@ -24,6 +24,7 @@
 #include "../core/File.h"
 #include "../core/Guard.hpp"
 #include "../core/Json.hpp"
+#include "../core/OtlpEmitter.h"
 #include "../drawing/Drawing.Screen.h"
 #include "../entity/EntityRegistry.h"
 #include "../entity/EntityTweener.h"
@@ -1265,6 +1266,14 @@ namespace OpenRCT2::Network
         {
             AppendLog(_server_log_fs, s);
         }
+
+#ifndef DISABLE_HTTP
+        auto* emitter = GetContext().GetOtlpEmitter();
+        if (emitter && emitter->IsEnabled())
+        {
+            emitter->EnqueueLog({ s });
+        }
+#endif
     }
 
     void NetworkBase::CloseServerLog()

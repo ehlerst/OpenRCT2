@@ -38,6 +38,7 @@
 #include "core/Guard.hpp"
 #include "core/Http.h"
 #include "core/MemoryStream.h"
+#include "core/OtlpEmitter.h"
 #include "core/Path.hpp"
 #include "core/String.hpp"
 #include "core/Timer.hpp"
@@ -156,6 +157,10 @@ namespace OpenRCT2
         Timer _forcedUpdateTimer;
 
         BackgroundWorker _backgroundWorker;
+
+#ifndef DISABLE_HTTP
+        std::unique_ptr<Otlp::OtlpEmitter> _otlpEmitter;
+#endif
 
     public:
         // Singleton of Context.
@@ -500,6 +505,13 @@ namespace OpenRCT2
             // quickjs script engine is single-threaded and must be set up on the main thread
             _scriptEngine.Initialise();
             _uiContext->InitialiseScriptExtensions();
+#endif
+
+#ifndef DISABLE_HTTP
+            if (!gOtlpEndpoint.empty())
+            {
+                _otlpEmitter = std::make_unique<Otlp::OtlpEmitter>(gOtlpEndpoint);
+            }
 #endif
 
             return true;
@@ -1306,6 +1318,13 @@ namespace OpenRCT2
             }
 
             Network::Flush();
+
+#ifndef DISABLE_HTTP
+            if (_otlpEmitter && _otlpEmitter->IsEnabled())
+            {
+                _otlpEmitter->Flush();
+            }
+#endif
         }
 
         void UpdateTimeAccumulators(float deltaTime)
@@ -1343,6 +1362,32 @@ namespace OpenRCT2
                 _ticksAccumulator -= kGameUpdateTimeMS;
             }
 
+#ifndef DISABLE_HTTP
+            // Collect OTLP metrics every 10 seconds (400 ticks at 40 Hz).
+            if (_otlpEmitter && _otlpEmitter->IsEnabled())
+            {
+                static int32_t tickCounter = 0;
+                if (++tickCounter >= 400)
+                {
+                    tickCounter = 0;
+                    auto& gs = getGameState();
+                    Otlp::MetricSnapshot snap;
+                    snap.currentTicks = gs.currentTicks;
+                    snap.parkRating = gs.park.rating;
+                    snap.numGuests = gs.park.numGuestsInPark;
+                    snap.cash = gs.park.cash;
+                    snap.parkValue = gs.park.value;
+                    snap.companyValue = gs.park.companyValue;
+#ifndef DISABLE_NETWORK
+                    snap.numPlayers = _network.GetTotalNumPlayers();
+#else
+                    snap.numPlayers = 1;
+#endif
+                    _otlpEmitter->EnqueueMetrics(snap);
+                }
+            }
+#endif
+
             _backgroundWorker.dispatchCompleted();
 
             ContextHandleInput();
@@ -1377,6 +1422,32 @@ namespace OpenRCT2
                 if (shouldDraw)
                     tweener.postTick();
             }
+
+#ifndef DISABLE_HTTP
+            // Collect OTLP metrics every 10 seconds (400 ticks at 40 Hz).
+            if (_otlpEmitter && _otlpEmitter->IsEnabled())
+            {
+                static int32_t tickCounterVF = 0;
+                if (++tickCounterVF >= 400)
+                {
+                    tickCounterVF = 0;
+                    auto& gs = getGameState();
+                    Otlp::MetricSnapshot snap;
+                    snap.currentTicks = gs.currentTicks;
+                    snap.parkRating = gs.park.rating;
+                    snap.numGuests = gs.park.numGuestsInPark;
+                    snap.cash = gs.park.cash;
+                    snap.parkValue = gs.park.value;
+                    snap.companyValue = gs.park.companyValue;
+#ifndef DISABLE_NETWORK
+                    snap.numPlayers = _network.GetTotalNumPlayers();
+#else
+                    snap.numPlayers = 1;
+#endif
+                    _otlpEmitter->EnqueueMetrics(snap);
+                }
+            }
+#endif
 
             _backgroundWorker.dispatchCompleted();
 
@@ -1570,6 +1641,13 @@ namespace OpenRCT2
         {
             return _backgroundWorker;
         }
+
+#ifndef DISABLE_HTTP
+        Otlp::OtlpEmitter* GetOtlpEmitter() override
+        {
+            return _otlpEmitter.get();
+        }
+#endif
     };
 
     Context* Context::Instance = nullptr;
