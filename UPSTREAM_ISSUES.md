@@ -6,6 +6,8 @@ This file tracks `OpenRCT2/OpenRCT2` issues targeted by our `-et` fork. Mark ite
 - [x] **#25904** — Starting `openrct2 --headless` without any other arguments initializes a glitched empty park *(Beads: `op-bxa` -> `op-c5o`)*  
   Fixed in `5949940` (branch `fix/server-issues`): fail fast in `HandleNoCommand()` when headless + no park URI; defense-in-depth `StartupAction::none` handler in `SwitchToStartUpScene()`.
 - [ ] **#10338** — Headless server does not honor `log_server_actions = true` *(Beads: `op-qo5` -> `op-7e3`)*
+- [x] **#22771** — `[Plugin]` Crash when calling `captureImage` on a headless instance *(Bead: `op-kis`)*
+  Fixed in `b2feb85abc` (branch `pr-27328`, port of upstream PR #27328): `CaptureImage()` in `Screenshot.cpp` now throws a script-visible `std::runtime_error` when `gOpenRCT2NoGraphics` is set (headless), instead of asserting on the empty sprite set.
 
 ## Backlog (Multiplayer / Headless Server)
 - [x] **#7270** — Hosting a server crashes when `users.json` is read-only *(Bead: `op-u0c`)*  
