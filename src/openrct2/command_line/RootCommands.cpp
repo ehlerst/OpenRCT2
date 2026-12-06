@@ -38,6 +38,7 @@ using namespace OpenRCT2::CommandLine;
 
 namespace OpenRCT2
 {
+    std::string gOtlpEndpoint;
 #ifndef DISABLE_NETWORK
     Network::Mode gNetworkStart = Network::Mode::none;
     std::string gNetworkStartHost;
@@ -61,6 +62,7 @@ namespace OpenRCT2
     static u8string _openrct2DataPath = {};
     static u8string _rct1DataPath = {};
     static u8string _rct2DataPath = {};
+    static u8string _otlpEndpoint = {};
     static bool _silentBreakpad = false;
 
     // clang-format off
@@ -83,6 +85,7 @@ namespace OpenRCT2
         { CMDLINE_TYPE_STRING,  &_openrct2DataPath, kNAC, "openrct2-data-path", "path to the OpenRCT2 data directory (containing languages)" },
         { CMDLINE_TYPE_STRING,  &_rct1DataPath,     kNAC, "rct1-data-path",     "path to the RollerCoaster Tycoon 1 data directory (containing data/csg1.dat)" },
         { CMDLINE_TYPE_STRING,  &_rct2DataPath,     kNAC, "rct2-data-path",     "path to the RollerCoaster Tycoon 2 data directory (containing data/g1.dat)" },
+        { CMDLINE_TYPE_STRING,  &_otlpEndpoint,     kNAC, "otlp-endpoint",      "OTLP HTTP endpoint for metrics and logs (e.g. http://localhost:4318)" },
     #ifdef USE_BREAKPAD
         { CMDLINE_TYPE_SWITCH,  &_silentBreakpad,  kNAC, "silent-breakpad",   "make breakpad crash reporting silent"                       },
     #endif // USE_BREAKPAD
@@ -230,6 +233,11 @@ namespace OpenRCT2
         if (_silentReplays)
         {
             gSilentReplays = _silentReplays;
+        }
+
+        if (!_otlpEndpoint.empty())
+        {
+            gOtlpEndpoint = _otlpEndpoint;
         }
 
         return result;

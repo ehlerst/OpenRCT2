@@ -33,6 +33,11 @@ namespace OpenRCT2
     class Intent;
     class ISceneManager;
 
+    namespace Otlp
+    {
+        class OtlpEmitter;
+    }
+
     struct CursorState;
     struct IObjectManager;
     struct IObjectRepository;
@@ -135,6 +140,9 @@ namespace OpenRCT2
         virtual float GetTimeScale() const = 0;
 
         virtual BackgroundWorker& GetBackgroundWorker() = 0;
+#ifndef DISABLE_HTTP
+        virtual Otlp::OtlpEmitter* GetOtlpEmitter() = 0;
+#endif
     };
 
     [[nodiscard]] std::unique_ptr<IContext> CreateContext();
