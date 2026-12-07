@@ -1238,7 +1238,14 @@ namespace OpenRCT2::Network
     {
         auto& env = GetContext().GetPlatformEnvironment();
         auto directory = env.GetDirectoryPath(DirBase::user, DirId::serverLogs);
-        _serverLogPath = BeginLog(directory, ServerName, _serverLogFilenameFormat);
+        // Server logs are written directly into the serverlogs directory
+        // instead of a ServerName subdirectory: server names may contain
+        // characters that are invalid in directory names (e.g. '?' on
+        // Windows), which made directory creation fail silently, the log
+        // file was never opened and log_server_actions = true produced no
+        // output at all (OpenRCT2/OpenRCT2#10338). This matches the layout
+        // used by chat logs.
+        _serverLogPath = BeginLog(directory, "", _serverLogFilenameFormat);
         _server_log_fs.open(fs::u8path(_serverLogPath), std::ios::out | std::ios::app | std::ios::binary);
 
         // Log server start event

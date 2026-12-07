@@ -10,7 +10,10 @@
 #include <gtest/gtest.h>
 #include <openrct2/Context.h>
 #include <openrct2/OpenRCT2.h>
+#include <openrct2/PlatformEnvironment.h>
+#include <openrct2/config/Config.h>
 #include <openrct2/core/File.h>
+#include <openrct2/core/FileSystem.hpp>
 #include <openrct2/core/Path.hpp>
 #include <openrct2/network/NetworkBase.h>
 #include <openrct2/network/NetworkConnection.h>
@@ -180,6 +183,86 @@ TEST_F(NetworkGroupsTests, LoadGroupsWithEmptyGroupsArraySetsUpDefaultGroups)
     network.LoadGroups();
 
     EXPECT_EQ(network.group_list.size(), 3u);
+}
+
+class NetworkServerLogTests : public NetworkTests
+{
+protected:
+    void SetUp() override
+    {
+        Path::CreateDirectory(_userDir);
+        gCustomUserDataPath = _userDir;
+        NetworkTests::SetUp();
+        Config::Get().network.logServerActions = true;
+    }
+
+    void TearDown() override
+    {
+        Config::Get().network.logServerActions = false;
+        _context.reset();
+        gCustomUserDataPath = {};
+        Path::DeleteDirectory(_userDir);
+    }
+
+    u8string _userDir = u8"test-server-logs";
+};
+
+// Issue #10338: BeginServerLog() used to pass the in-game server name as a
+// subdirectory of the serverlogs directory. Server names may contain
+// characters that are invalid in directory names (e.g. '?' on Windows),
+// which made directory creation fail silently, the log file was never
+// opened and log_server_actions = true produced no output at all. Server
+// logs are now written directly into serverlogs/ without a server-name
+// subdirectory (the same layout chat logs use).
+TEST_F(NetworkServerLogTests, BeginLogCreatesServerLogsDirectoryWithoutServerNameSubdirectory)
+{
+    NetworkBase network(*_context);
+    auto directory = _context->GetPlatformEnvironment().GetDirectoryPath(DirBase::user, DirId::serverLogs);
+
+    // The in-game server name can contain characters that are invalid in
+    // directory names; BeginServerLog() no longer uses it in the log path.
+    network.ServerName = "Free For All [New? Join us here]";
+
+    // Mirrors the call made by NetworkBase::BeginServerLog().
+    auto path = network.BeginLog(directory, "", "%Y%m%d-%H%M%S.txt");
+
+    // The serverlogs directory must have been created so that
+    // BeginServerLog() can open the log file in it.
+    EXPECT_TRUE(Path::DirectoryExists(directory));
+
+    // The log file sits directly inside serverlogs/, not in a ServerName
+    // subdirectory.
+    EXPECT_EQ(Path::GetDirectory(path), directory);
+    EXPECT_EQ(Path::GetFileName(path).find("Free For All"), std::string::npos);
+
+    // Filename matches the %Y%m%d-%H%M%S.txt pattern.
+    auto fileName = Path::GetFileName(path);
+    ASSERT_EQ(fileName.size(), 19u);
+    EXPECT_EQ(fileName[8], '-');
+    EXPECT_EQ(fileName.substr(15, 4), ".txt");
+}
+
+// With log_server_actions = true the log file created by BeginServerLog()
+// must be openable and AppendLog() must produce timestamped lines.
+TEST_F(NetworkServerLogTests, AppendLogWritesTimestampedLineWhenLogServerActionsEnabled)
+{
+    ASSERT_TRUE(Config::Get().network.logServerActions);
+
+    NetworkBase network(*_context);
+    auto directory = _context->GetPlatformEnvironment().GetDirectoryPath(DirBase::user, DirId::serverLogs);
+    auto path = network.BeginLog(directory, "", "%Y%m%d-%H%M%S.txt");
+
+    // Mirrors how BeginServerLog() opens the log file.
+    std::ofstream fs;
+    fs.open(fs::u8path(path), std::ios::out | std::ios::app | std::ios::binary);
+    ASSERT_TRUE(fs.is_open());
+    network.AppendLog(fs, "Server started");
+    fs.close();
+
+    auto content = File::ReadAllText(path);
+    // Lines are prefixed with a timestamp, e.g. "[2026/01/01 12:00:00] ".
+    EXPECT_NE(content.find('['), std::string::npos);
+    EXPECT_NE(content.find("Server started"), std::string::npos);
 }
 
 TEST(SocketTests, ConnectToClosedPortThrows)

@@ -5,7 +5,8 @@ This file tracks `OpenRCT2/OpenRCT2` issues targeted by our `-et` fork. Mark ite
 ## Active / Queued
 - [x] **#25904** — Starting `openrct2 --headless` without any other arguments initializes a glitched empty park *(Beads: `op-bxa` -> `op-c5o`)*  
   Fixed in `5949940` (branch `fix/server-issues`): fail fast in `HandleNoCommand()` when headless + no park URI; defense-in-depth `StartupAction::none` handler in `SwitchToStartUpScene()`.
-- [ ] **#10338** — Headless server does not honor `log_server_actions = true` *(Beads: `op-qo5` -> `op-7e3`)*
+- [x] **#10338** — Headless server does not honor `log_server_actions = true` *(Beads: `op-qo5` -> `op-7e3`)*  
+  Fixed on branch `fix/server-issues`: `NetworkBase::BeginServerLog()` no longer uses `ServerName` as a subdirectory of `serverlogs/` (server names like `...[New? ...]` contain characters that are invalid in Windows directory names, so directory creation failed silently and nothing was ever logged). Server logs are now written directly into `serverlogs/`, matching the chat-log layout. Covered by new `NetworkServerLogTests` in `test/tests/NetworkTests.cpp`.
 
 ## Backlog (Multiplayer / Headless Server)
 - [ ] **#24806** — Dedicated headless Linux server crashes when client builds pre-built attractions
